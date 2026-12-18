@@ -1,0 +1,36 @@
+#!/bin/sh
+# Runs "docker compose" with the services that pond.json switches on.
+#   ./pond-compose up -d      start the server, or apply a changed pond.json
+#   ./pond-compose ps         show the running services
+#   ./pond-compose down       stop and remove all of its containers
+# pond.json is checked first; a problem stops here with its line and reason.
+set -eu
+cd "$(dirname "$0")"
+config="${POND_CONFIG_FILE:-./pond.json}"
+if [ ! -f "$config" ]; then
+    echo "pond-compose: $config not found. Copy examples/local/pond.json or examples/remote/pond.json and adapt it." >&2
+    exit 1
+fi
+compose="${POND_COMPOSE:-docker compose}"
+
+# "pond profiles" checks pond.json and prints the profiles, e.g. "cache,wake".
+profiles=$(COMPOSE_PROFILES='' $compose run --rm --no-deps -T core profiles) || exit 1
+
+case "${1:-}" in
+    up)
+        # Services switched off since the last start: stop and remove them.
+        on=$(COMPOSE_PROFILES="$profiles" $compose config --services)
+        off=$(COMPOSE_PROFILES="*" $compose config --services | grep -vxF "$on" || true)
+        if [ -n "$off" ]; then
+            # shellcheck disable=SC2086  # one argument per service name
+            COMPOSE_PROFILES="*" $compose rm --stop --force $off
+        fi
+        ;;
+    down)
+        # All containers, also of services switched off in the meantime.
+        profiles="*"
+        ;;
+esac
+COMPOSE_PROFILES="$profiles"
+export COMPOSE_PROFILES
+exec $compose "$@"

@@ -1,0 +1,65 @@
+# Goldfish Pond. Start it with ./pond-compose up -d: that script reads
+# pond.json and switches on exactly the services named there (Docker Compose
+# profiles). The core service is always on.
+#
+# Settings from the environment or from .env next to this file:
+#   POND_IMAGE        image of Goldfish Pond (default below)
+#   POND_CONFIG_FILE  path of pond.json (default ./pond.json)
+#   POND_DATA_DIR     where the services keep their data (default ./data;
+#                     on a Goldfish OS device /var/lib/goldfish-pond)
+#   POND_HTTP_PORT    host port of the core service (default 8080)
+#   POND_WAKE_TOKEN   secret of the wake service (only in .env, never in git)
+
+name: goldfish-pond
+
+x-pond: &pond
+  image: ${POND_IMAGE:-ghcr.io/wi-wissen/goldfish-pond:main}
+  restart: unless-stopped
+  volumes:
+    - ${POND_CONFIG_FILE:-./pond.json}:/etc/goldfish-pond/pond.json:ro
+
+services:
+  # Always on: /.well-known/goldfish-pond tells devices what this server provides.
+  core:
+    <<: *pond
+    command: ["serve"]
+    ports:
+      - "${POND_HTTP_PORT:-8080}:8080"
+
+  # Cache: writes zot's configuration from pond.json, then zot runs as a
+  # pull-through cache for the system image.
+  cache-config:
+    <<: *pond
+    profiles: ["cache"]
+    restart: "no"
+    entrypoint: ["sh", "-c", "pond render-zot > /var/lib/goldfish-pond/zot/config.json"]
+    volumes:
+      - ${POND_CONFIG_FILE:-./pond.json}:/etc/goldfish-pond/pond.json:ro
+      - cache-config:/var/lib/goldfish-pond/zot
+
+  cache:
+    image: ghcr.io/project-zot/zot:v2.1.24
+    profiles: ["cache"]
+    restart: unless-stopped
+    command: ["serve", "/etc/zot/config.json"]
+    depends_on:
+      cache-config:
+        condition: service_completed_successfully
+    ports:
+      - "5000:5000"
+    volumes:
+      - cache-config:/etc/zot:ro
+      - ${POND_DATA_DIR:-./data}/cache:/var/lib/registry
+
+  # Wake: Wake-on-LAN. Runs in the host network, because a broadcast from a
+  # container network does not reach the school network.
+  wake:
+    <<: *pond
+    profiles: ["wake"]
+    command: ["wake"]
+    network_mode: host
+    environment:
+      POND_WAKE_TOKEN: ${POND_WAKE_TOKEN:-}
+
+volumes:
+  cache-config:
