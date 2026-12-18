@@ -37,6 +37,11 @@ check() { # check DESCRIPTION EXPECTED ACTUAL
 }
 
 cleanup() {
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "== Logs of the services"
+        (cd "$repo" && COMPOSE_PROFILES="*" docker compose logs --no-color 2>&1 | tail -100) || true
+    fi
     "$repo/pond-compose" down --volumes --remove-orphans >/dev/null 2>&1 || true
     # The cache writes its files as root; remove them from inside a container.
     if [ -d "$work/data" ]; then

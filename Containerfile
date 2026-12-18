@@ -14,9 +14,6 @@ LABEL org.opencontainers.image.source="https://github.com/wi-wissen/goldfish-pon
 COPY --from=build /src/target/release/goldfish-pond /usr/local/bin/pond
 COPY examples/local/pond.json /usr/share/goldfish-pond/examples/local/pond.json
 COPY examples/remote/pond.json /usr/share/goldfish-pond/examples/remote/pond.json
-# Shared with the cache container: the zot configuration rendered from
-# pond.json. A new named volume takes over this directory and its owner.
-RUN mkdir -p /var/lib/goldfish-pond/zot && chown 65532:65532 /var/lib/goldfish-pond/zot
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/pond"]
 CMD ["serve"]

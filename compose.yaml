@@ -15,6 +15,9 @@ name: goldfish-pond
 x-pond: &pond
   image: ${POND_IMAGE:-ghcr.io/wi-wissen/goldfish-pond:main}
   restart: unless-stopped
+  environment:
+    # Set by pond-compose: a changed pond.json recreates the containers.
+    POND_CONFIG_CHECKSUM: ${POND_CONFIG_CHECKSUM:-}
   volumes:
     - ${POND_CONFIG_FILE:-./pond.json}:/etc/goldfish-pond/pond.json:ro
 
@@ -32,6 +35,9 @@ services:
     <<: *pond
     profiles: ["cache"]
     restart: "no"
+    # Root only to write into the new volume (owned by root); the container
+    # has nothing else than pond.json, read-only, and that volume.
+    user: "0:0"
     entrypoint: ["sh", "-c", "pond render-zot > /var/lib/goldfish-pond/zot/config.json"]
     volumes:
       - ${POND_CONFIG_FILE:-./pond.json}:/etc/goldfish-pond/pond.json:ro
@@ -42,13 +48,22 @@ services:
     profiles: ["cache"]
     restart: unless-stopped
     command: ["serve", "/etc/zot/config.json"]
+    environment:
+      # Restarts zot when pond.json (and so its configuration) changed.
+      POND_CONFIG_CHECKSUM: ${POND_CONFIG_CHECKSUM:-}
     depends_on:
       cache-config:
         condition: service_completed_successfully
     ports:
       - "5000:5000"
     volumes:
-      - cache-config:/etc/zot:ro
+      # nocopy: zot's own example configuration must not land in the volume.
+      - type: volume
+        source: cache-config
+        target: /etc/zot
+        read_only: true
+        volume:
+          nocopy: true
       - ${POND_DATA_DIR:-./data}/cache:/var/lib/registry
 
   # Wake: Wake-on-LAN. Runs in the host network, because a broadcast from a
@@ -59,6 +74,7 @@ services:
     command: ["wake"]
     network_mode: host
     environment:
+      POND_CONFIG_CHECKSUM: ${POND_CONFIG_CHECKSUM:-}
       POND_WAKE_TOKEN: ${POND_WAKE_TOKEN:-}
 
 volumes:

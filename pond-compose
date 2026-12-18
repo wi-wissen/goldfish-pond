@@ -32,5 +32,6 @@ case "${1:-}" in
         ;;
 esac
 COMPOSE_PROFILES="$profiles"
-export COMPOSE_PROFILES
+POND_CONFIG_CHECKSUM=$(cksum < "$config" | cut -d' ' -f1)
+export COMPOSE_PROFILES POND_CONFIG_CHECKSUM
 exec $compose "$@"
