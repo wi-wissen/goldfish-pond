@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "site": "local",
+  "tenants": ["lopsgy"],
+  "services": {
+    "cache": true,
+    "wake": true,
+    "signin": false,
+    "files": false,
+    "config": false,
+    "classroom_certificates": false
+  },
+  "cache": {
+    "images": ["ghcr.io/wi-wissen/goldfish-os"]
+  },
+  "wake": {
+    "broadcast": "255.255.255.255",
+    "port": 9
+  }
+}

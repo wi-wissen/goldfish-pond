@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "site": "remote",
+  "tenants": ["lopsgy"],
+  "services": {
+    "cache": false,
+    "wake": false,
+    "signin": false,
+    "files": false,
+    "config": false,
+    "classroom_certificates": false
+  },
+  "files": {
+    "storage": "s3"
+  }
+}

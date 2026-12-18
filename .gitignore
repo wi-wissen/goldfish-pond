@@ -1,0 +1,5 @@
+/target/
+# The configuration and secrets of a running server stay on that server.
+/pond.json
+/.env
+/data/
