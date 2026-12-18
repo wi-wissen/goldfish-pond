@@ -1,0 +1,12 @@
+# Only for test machines behind an HTTPS proxy with its own CA (set by
+# tests/compose-test.sh when POND_TEST_CA is set): the cache reaches the
+# origin through the proxy of the host. Not for servers.
+services:
+  cache:
+    network_mode: host
+    ports: !reset []
+    environment:
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      SSL_CERT_FILE: /etc/ssl/certs/test-ca.crt
+    volumes:
+      - ${POND_TEST_CA:-/dev/null}:/etc/ssl/certs/test-ca.crt:ro
