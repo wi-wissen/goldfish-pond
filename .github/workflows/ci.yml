@@ -1,0 +1,62 @@
+# Tests every push and pull request; a push to main also publishes the image.
+#   1. test:    formatting, lints and unit tests of the pond program,
+#               shellcheck of the scripts.
+#   2. compose: builds the image and runs tests/compose-test.sh, which starts
+#               the Compose package as an operator would and checks every
+#               service from outside. On main, the tested image is then
+#               pushed as ghcr.io/wi-wissen/goldfish-pond:main and :sha-<commit>.
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Formatting
+        run: cargo fmt --check
+      - name: Lints
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Unit tests
+        run: cargo test --locked
+      - name: Shell scripts
+        run: shellcheck pond-compose tests/compose-test.sh
+
+  compose:
+    needs: test
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the image
+        run: docker build -f Containerfile -t localhost/goldfish-pond:test .
+      - name: Compose test
+        run: tests/compose-test.sh
+      - name: Log in to ghcr.io
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push the tested image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          for tag in main "sha-${GITHUB_SHA::12}"; do
+            docker tag localhost/goldfish-pond:test "$image:$tag"
+            docker push "$image:$tag"
+          done
