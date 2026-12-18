@@ -40,6 +40,9 @@ pub fn zot_config(config: &Config) -> Value {
         "http": {
             "address": "0.0.0.0",
             "port": PORT.to_string(),
+            // Keep Docker-format images as they are, so that their digests
+            // stay those of the origin (zot would convert them to OCI).
+            "compat": ["docker2s2"],
             "accessControl": {
                 "repositories": { "**": { "anonymousPolicy": ["read"] } }
             }
@@ -69,5 +72,6 @@ mod tests {
         assert_eq!(registries[0]["tlsVerify"], true);
         assert_eq!(zot["http"]["accessControl"]["repositories"]["**"]["anonymousPolicy"], json!(["read"]));
         assert_eq!(zot["http"]["port"], "5000");
+        assert_eq!(zot["http"]["compat"], json!(["docker2s2"]));
     }
 }
